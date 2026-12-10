@@ -2,7 +2,7 @@
 
 import { Brand } from "../brand";
 import { useEffect, useRef, useState } from "react";
-import { BacktestPanel, ReliabilityPanel } from "../research-panels";
+import { BacktestPanel, ModelComparisonPanel, ReliabilityPanel } from "../research-panels";
 import type { CatalogEvent, Company, Evidence, Run } from "../types";
 
 const tabs = ["Overview", "Debate", "Market shock", "Paper portfolio", "Run details"] as const;
@@ -240,16 +240,39 @@ export default function Desk() {
         </>}
 
         {run && tab === "Debate" && <>
-          <p className="caption">{run.agent_mode === "local" ? "Local model debate" : "Rule-based analysis"}</p>
+          <p className="caption">
+            {run.agent_mode === "local"
+              ? `Local model debate${run.provider_model ? ` · ${run.provider_model}` : ""}`
+              : "Rule-based deterministic analysis"}
+          </p>
           <div className="agent-grid">{run.agents.map((agent, i) => <article className="panel agent-card" key={agent.id}><div className="agent-top"><span className="agent-avatar">{["F", "Q", "S"][i] || "A"}</span><div><h2>{agent.name}</h2><span className="caption">{agent.perspective}</span></div></div><p>{agent.summary}</p><div className="agent-evidence">{agent.claim_ids.map(id => <a key={id} href={`#claim-${id}`} className="citation">{id}</a>)}</div><div className="debate-turn"><span className="eyebrow">CHALLENGE</span><p>{agent.challenge}</p></div><div className="debate-turn"><span className="eyebrow">RESPONSE</span><p>{agent.reply}</p></div></article>)}</div>
           <section className="panel judge-panel"><div><h2>Conclusion</h2><p className="thesis">{run.verdict.summary}</p><div className="citation-row">{run.verdict.claim_ids?.map(id => <a key={id} href={`#claim-${id}`} className="citation">{id}</a>)}</div></div><div><strong>Disagreements</strong><ul className="risk-list">{run.verdict.disagreements.map((v, i) => <li key={i}>{v}</li>)}</ul></div></section>
-          <section className="panel"><span className="eyebrow">Evidence</span>{run.claims.map(c => <article key={c.id} id={`claim-${c.id}`} className="claim-register"><strong>{c.id}</strong><p>{c.text}</p><div className="citation-row">{c.evidence_ids.map(citation)}</div></article>)}</section>
+          <section className="panel">
+            <span className="eyebrow">Evidence</span>
+            {run.claims.map(c => <article key={c.id} id={`claim-${c.id}`} className="claim-register"><strong>{c.id}</strong><p>{c.text}</p><div className="citation-row">{c.evidence_ids.map(citation)}</div></article>)}
+            {run.debate_trace && <details><summary>Structured debate trace</summary><pre>{JSON.stringify(run.debate_trace, null, 2)}</pre></details>}
+          </section>
         </>}
 
         {run && tab === "Paper portfolio" && <>
           <div className="stat-grid"><Stat title="Cash allocation" value={pct(run.portfolio.cash_weight)}/><Stat title="Position limit" value={pct(run.portfolio.max_position)}/><Stat title="Sector limit" value={pct(run.portfolio.max_sector)}/><Stat title="Backtest drawdown" value={run.portfolio.drawdown == null ? "Unavailable" : pct(run.portfolio.drawdown)}/></div>
           <BacktestPanel portfolio={run.portfolio} market={!!market}/>
-          <div className="content-grid"><section className="panel"><h2>Target weights</h2><div className="table-wrap"><table><thead><tr><th>Company</th><th>Sector</th><th className="numeric">Weight</th></tr></thead><tbody>{run.portfolio.positions.map(p => <tr key={p.company_id}><td><strong>{p.company_id}</strong></td><td>{p.sector}</td><td className="numeric">{pct(p.weight)}</td></tr>)}<tr className="cash-row"><td>Cash</td><td>Unallocated</td><td className="numeric">{pct(run.portfolio.cash_weight)}</td></tr></tbody></table></div></section><section className="panel"><h2>Stress tests</h2>{run.portfolio.stress_tests.map((s, i) => <article className="stress-row" key={i}><div className="section-head"><strong>{s.name}</strong><span className="loss">{pct(Math.abs(s.loss))} loss</span></div><p>{s.assumption}</p></article>)}<p className="caption">Hypothetical losses.</p></section></div>
+          <div className="content-grid">
+            <section className="panel">
+              <h2>Target weights</h2>
+              <div className="table-wrap"><table><thead><tr><th>Company</th><th>Sector</th><th className="numeric">Weight</th></tr></thead><tbody>{run.portfolio.positions.map(p => <tr key={p.company_id}><td><strong>{p.company_id}</strong></td><td>{p.sector}</td><td className="numeric">{pct(p.weight)}</td></tr>)}<tr className="cash-row"><td>Cash</td><td>Unallocated</td><td className="numeric">{pct(run.portfolio.cash_weight)}</td></tr></tbody></table></div>
+              {run.portfolio.sector_exposure && Object.keys(run.portfolio.sector_exposure).length > 0 && (
+                <p className="caption">
+                  Sectors: {Object.entries(run.portfolio.sector_exposure).map(([sector, w]) => `${sector} ${pct(w)}`).join(" · ")}
+                </p>
+              )}
+            </section>
+            <section className="panel">
+              <h2>Stress tests</h2>
+              {run.portfolio.stress_tests.map((s, i) => <article className="stress-row" key={i}><div className="section-head"><strong>{s.name}</strong><span className="loss">{pct(Math.abs(s.loss))} loss</span></div><p>{s.assumption}</p></article>)}
+              <p className="caption">{run.portfolio.limitations ?? "Hypothetical losses."}</p>
+            </section>
+          </div>
         </>}
 
         {run && tab === "Market shock" && <>
@@ -293,7 +316,18 @@ export default function Desk() {
                   <details><summary>Previous conclusion</summary><p>{previous.verdict.summary}</p></details>
                 </> : <p>No change to the conclusion.</p>}
                 <details><summary>Feed history ({run.security.items.length})</summary>
-                  {run.security.items.slice().reverse().map(item => <article key={item.id}><strong>{label(item.status)}</strong><pre>{item.text}</pre></article>)}
+                  {run.security.items.slice().reverse().map(item => (
+                    <article key={item.id} className="feed-item">
+                      <div className="section-head">
+                        <strong>{label(item.status)}</strong>
+                        <span className="caption">
+                          {item.affects_forecast === false ? "Forecast isolated" : "Logged"}
+                          {item.sha256 ? ` · ${item.sha256.slice(0, 12)}` : ""}
+                        </span>
+                      </div>
+                      <pre>{item.text}</pre>
+                    </article>
+                  ))}
                 </details>
                 <button className="text-button" onClick={() => changeTab("Paper portfolio")}>Review portfolio →</button>
               </> : <><h2>Awaiting an item</h2><p>Select a preset or paste a report.</p></>}
@@ -302,9 +336,10 @@ export default function Desk() {
         </>}
 
         {run && tab === "Run details" && <>
-          <div className="stat-grid"><Stat title={market ? "Brier score" : "Synthetic Brier score"} value={decimal(run.forecast.brier)} note="Lower is better"/><Stat title="Momentum Brier" value={decimal(run.forecast.momentum_brier ?? null)}/><Stat title="Validation observations" value={String(run.forecast.validation_count)}/><Stat title="Run latency" value={`${(run.metrics.duration_ms / 1000).toFixed(2)}s`}/></div>
+          <div className="stat-grid"><Stat title={market ? "Brier score" : "Synthetic Brier score"} value={decimal(run.forecast.brier)} note="Lower is better"/><Stat title="Momentum Brier" value={decimal(run.forecast.momentum_brier ?? null)}/><Stat title="Challenger Brier" value={decimal(run.forecast.challenger_brier ?? null)}/><Stat title="Run latency" value={`${(run.metrics.duration_ms / 1000).toFixed(2)}s`}/></div>
+          <ModelComparisonPanel forecast={run.forecast}/>
           <ReliabilityPanel forecast={run.forecast}/>
-          <div className="content-grid"><section className="panel"><h2>Run record</h2><dl className="record"><dt>Run ID</dt><dd>{run.id}</dd><dt>Parent run</dt><dd>{run.parent_run_id || "Original analysis"}</dd><dt>Created</dt><dd>{run.created_at}</dd><dt>Dataset hash</dt><dd>{run.dataset_hash}</dd><dt>Method</dt><dd>{run.forecast.method}</dd>{market && <><dt>Quote fetched</dt><dd>{ist(market.quote.fetched_at)}</dd></>}<dt>Data mode</dt><dd>{run.mode}</dd><dt>Agent mode</dt><dd>{run.agent_mode || "offline"}</dd></dl></section><section className="panel"><h2>Runtime</h2><dl className="record"><dt>Provider calls</dt><dd>{run.metrics.provider_calls}</dd><dt>Reported tokens</dt><dd>{run.metrics.tokens ?? "Unavailable"}</dd><dt>Provider cost</dt><dd>{run.metrics.estimated_cost_usd === null ? "Unavailable: pricing not configured" : `$${run.metrics.estimated_cost_usd.toFixed(4)}`}</dd></dl><div className="method-box"><strong>Sample limits</strong><p>Small samples and overlapping training windows limit confidence in the forecast. Historical gains can reverse.</p></div></section></div>
+          <div className="content-grid"><section className="panel"><h2>Run record</h2><dl className="record"><dt>Run ID</dt><dd>{run.id}</dd><dt>Parent run</dt><dd>{run.parent_run_id || "Original analysis"}</dd><dt>Created</dt><dd>{run.created_at}</dd><dt>Dataset hash</dt><dd>{run.dataset_hash}</dd><dt>Method</dt><dd>{run.forecast.method}</dd>{market && <><dt>Quote fetched</dt><dd>{ist(market.quote.fetched_at)}</dd></>}<dt>Data mode</dt><dd>{run.mode}</dd><dt>Agent mode</dt><dd>{run.agent_mode || "offline"}</dd><dt>Security</dt><dd>{label(run.security.status)}</dd></dl></section><section className="panel"><h2>Runtime</h2><dl className="record"><dt>Provider calls</dt><dd>{run.metrics.provider_calls}</dd><dt>Reported tokens</dt><dd>{run.metrics.tokens ?? "Unavailable"}</dd><dt>Provider cost</dt><dd>{run.metrics.estimated_cost_usd === null ? "Unavailable: pricing not configured" : `$${run.metrics.estimated_cost_usd.toFixed(4)}`}</dd></dl><div className="method-box"><strong>Sample limits</strong><p>Small samples and overlapping training windows limit confidence in the forecast. Historical gains can reverse.</p></div></section></div>
         </>}
         <footer className="disclosure">{run?.disclaimer ?? "Educational paper research only."}</footer>
       </main>
