@@ -6,12 +6,25 @@ Signal Ledger is an auditable paper research desk for the PromptWaves **Signal i
 
 | Screen | What to inspect |
 | --- | --- |
-| Home (`/`) | Preview up to 60 completed RELIANCE closes. The preview reads market data without creating a research run. |
+| Home (`/`) | Read the project overview and preview 60 completed RELIANCE closes. The preview reads market data without creating a research run. |
 | Overview (`/dashboard`) | Check the quote timestamp, cache status, forecast cutoff, and 20-session gain probability. Open evidence links to review the original passages. |
-| Debate room | Compare the fundamentals, quantitative, and skeptical readings. Follow claim references through the challenges, replies, and judge synthesis. |
+| Debate | Compare the fundamentals, quantitative, and skeptical readings. Follow claim references through the challenges, replies, and judge synthesis. |
 | Paper portfolio | See capped position sizes, cash, simulated trading costs, drawdown, and hypothetical stress losses. |
 | Market shock | Add a feed item and compare the resulting thesis and citations with the parent run. |
 | Run details | Inspect historical validation, Brier scores, reliability bins, source fingerprints, and latency. Export the saved run as JSON. |
+
+## Three-minute demo
+
+Start on the home page with the RELIANCE chart loaded. Allow 15 seconds for transitions.
+
+| Time | Screen | Action and talking point |
+| --- | --- | --- |
+| 0:00–0:15 | Home | Point to the dated close. Open **Dashboard** to investigate the stock. |
+| 0:15–0:45 | Overview | Contrast the delayed quote with the last completed close. Explain that the percentage estimates the chance of a gain over 20 sessions. Open the Reliance filing citation and show the page number. |
+| 0:45–1:05 | Debate | Show how the three rule-based analysts challenge the filing, price trend and news. Follow one claim ID. |
+| 1:05–2:05 | Market shock | Select **RBI decision** and **Inject and rerun**. Show the policy citation and revised conclusion. Repeat with **Rumour** and **Prompt injection**. Compare the verification results. The price history stays fixed across the replay. |
+| 2:05–2:30 | Paper portfolio | Show cash, the position cap, drawdown and the comparison with holding RELIANCE. Explain that all trades are simulated. |
+| 2:30–2:45 | Run details | Show the validation sample size and API cost. Choose **Export run** to save the evidence and decision history. |
 
 ## Data sources
 
