@@ -1,0 +1,43 @@
+{
+  "filing": {
+    "document_id": "ril-se-20261030-mr",
+    "provider": "Reliance Industries Limited",
+    "title": "Reliance consolidated results for the quarter ended 30 September 2026",
+    "url": "https://www.ril.com/sites/default/files/2026-10/SE_30102026_MR.pdf#page=2",
+    "published_at": "2026-10-30T23:59:59+05:30",
+    "precision": "date",
+    "page": 2,
+    "passage": "PDF page 2, consolidated results, second highlight",
+    "text": "Record quarterly EBITDA at ₹ 62,409 crore, up 23.9% Y-o-Y",
+    "sha256": "522b5b62223fb391f9ad0d5303a8acc29fcdaeca1adb81dc8375684a9bcac778",
+    "document_sha256": "587a23505889ee73d948cdc26c311c80cbf93ac406cbd438f016ea2b82f59aad"
+  },
+  "news": {
+    "document_id": "etmarkets-136367893",
+    "provider": "The Economic Times (ETMarkets)",
+    "author": "Akash Podishetti",
+    "title": "November share purchases by Reliance promoters",
+    "url": "https://economictimes.indiatimes.com/markets/stocks/news/rs-1200-crore-bet-ril-promoters-buy-87-lakh-shares-in-november-as-stock-recovers/articleshow/136367893.cms",
+    "published_at": "2026-12-02T15:04:21+05:30",
+    "precision": "second",
+    "passage": "Article headline",
+    "text": "Rs 1,200 crore bet! RIL promoters buy 87 lakh shares in November as stock recovers",
+    "sha256": "e16f29e8ee314aa01231b5f971e3a492ca98cadc139eb1e00c3eed59e2c9ba91",
+    "document_sha256": "b422080e63fe5b0ba782207d1869ada6a603264f6e12701ae3395dbfdf139c2e",
+    "interpretation": "The desk reads the headline as cautiously positive because it emphasizes promoter buying and a recovery. One headline offers little evidence about future returns."
+  },
+  "event": {
+    "document_id": "rbi-mpc-64116",
+    "provider": "Reserve Bank of India",
+    "title": "RBI raises the policy repo rate by 50 basis points to 6.00%",
+    "url": "https://www.rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=64116",
+    "published_at": "2026-12-04T23:59:59+05:30",
+    "precision": "date",
+    "passage": "MPC resolution, press release 2026-2027/1638, paragraph 10",
+    "text": "Accordingly, the MPC voted to increase the policy repo rate by 50 basis points to 6.00 per cent.",
+    "sha256": "0acc76c616a38b7597f7384a19e9160e8cc3e23d21f73ca8ed7fa22eed654401",
+    "document_sha256": "a7f06e440c64ff0297da6e4acdd3d9cffba50b90dbbd60f2ca292b16132b5be6",
+    "scope": "ALL",
+    "impact": "funding_pressure"
+  }
+}
