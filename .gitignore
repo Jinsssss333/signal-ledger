@@ -4,6 +4,7 @@
 **/__pycache__/
 **/*.pyc
 **/*.tsbuildinfo
+frontend/next-env.d.ts
 runtime/
 .env
 .env.local
