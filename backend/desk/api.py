@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .data import get_dataset
 from .engine import build_run
 from .market import COMPANY, build_market_run
-from .market_prices import MarketDataUnavailable
+from .market_prices import MarketDataUnavailable, load_market_prices
 from .events import eligible_events, load_catalog
 from .provider import apply_debate
 from .store import RunStore
@@ -90,6 +90,16 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
     @app.get("/api/health")
     def health():
         return {"status": "ok", "mode": "mixed"}
+
+    @app.get("/api/preview")
+    def preview():
+        """Read only completed closes without creating a research run."""
+        try:
+            snapshot = load_market_prices()
+        except MarketDataUnavailable as error:
+            raise HTTPException(503, "NSE preview unavailable.") from error
+        return {"prices": snapshot["prices"][-60:], "url": snapshot["history"]["url"],
+                "cache_status": snapshot["cache_status"]}
 
     @app.get("/api/companies")
     def companies():
