@@ -1,5 +1,3 @@
 # Run outputs
 
-Use the UI's JSON export for a genuine saved run. Generated files are ignored by Git by default. Synthetic exports must retain their `mode`, dataset hash, method, uncertainty and disclosure fields. Do not submit them as forecasts on the official dataset.
-
-Official forecast and paper-portfolio exports will be added once the organiser's data and output schema are available. No sample numbers are hardcoded here.
+Run `python -m desk.warmup` from `backend/` to refresh genuine market data and export `market_availability.json`, `market_forecasts.json`, `market_portfolios.json` and `market_runs.json`. Add `--cached-only` to export already retrieved real histories without network access. Missing price histories are shown as unavailable. Generated test fixtures are never submission outputs. No forecast number is hardcoded.

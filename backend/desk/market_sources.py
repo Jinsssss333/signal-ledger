@@ -23,14 +23,18 @@ _SOURCES = {
 }
 
 
-def load_sources(as_of: datetime) -> dict:
+def load_sources(as_of: datetime, symbol="RELIANCE") -> dict:
     """Return one isolated passage per role, or None before its release."""
     if as_of.utcoffset() is None:
         raise ValueError("Source cutoff must include a time zone")
     manifest = json.loads(_MANIFEST.read_text(encoding="utf-8"))
     result = dict.fromkeys(_SOURCES)
     for role, (source_type, tier, host) in _SOURCES.items():
-        record = manifest[role]
+        record = manifest.get("companies", {}).get(symbol, {}).get(role) if symbol != "RELIANCE" and role != "event" else manifest[role]
+        if record is None:
+            continue
+        if role == "filing" and symbol != "RELIANCE":
+            host = {"TCS": "www.tcs.com", "INFY": "www.sec.gov", "HDFCBANK": "www.hdfc.bank.in"}[symbol]
         published = datetime.fromisoformat(record["published_at"])
         if published.utcoffset() is None or record["precision"] not in {"date", "second"}:
             raise ValueError(f"Invalid publication timestamp for {role}")
@@ -44,7 +48,7 @@ def load_sources(as_of: datetime) -> dict:
             raise ValueError(f"Unexpected publisher URL for {role}")
         if sha256(record["text"].encode("utf-8")).hexdigest() != record["sha256"]:
             raise ValueError(f"Passage hash mismatch for {role}")
-        if not re.fullmatch(r"[a-f0-9]{64}", record["document_sha256"]):
+        if ("document_sha256" in record and not re.fullmatch(r"[a-f0-9]{64}", record["document_sha256"])) or ("document_sha256" not in record and not record.get("verification")):
             raise ValueError(f"Invalid document hash for {role}")
 
         record.update(id=f"{record['document_id']}:p1", source_type=source_type,

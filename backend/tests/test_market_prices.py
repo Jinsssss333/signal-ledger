@@ -14,6 +14,8 @@ from desk import market_prices as market
 
 class MarketPricesTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch("desk.providers.adjusted", side_effect=ImportError))
+        self.enterContext(patch("desk.providers.mcp_quote", side_effect=ImportError))
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.cache = Path(folder.name) / "test.json"

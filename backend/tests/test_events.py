@@ -72,7 +72,7 @@ class EventVerificationTests(unittest.TestCase):
             file = Path(directory) / "review.json"
             file.write_text(json.dumps({"mode": "synthetic", "version": "operator-test", "events": [event]}), encoding="utf-8")
             with patch.dict(os.environ, {"DESK_EVENT_CATALOG": str(file)}):
-                with TestClient(create_app(Path(directory) / "runs.sqlite3")) as client:
+                with TestClient(create_app(Path(directory) / "runs.sqlite3", test_fixtures=True)) as client:
                     catalog = client.get("/api/events", params={"company_id": "A01"}).json()
                     self.assertEqual(catalog["events"], [event])
                     self.assertEqual(client.get("/api/events", params={"company_id": "A99"}).status_code, 404)

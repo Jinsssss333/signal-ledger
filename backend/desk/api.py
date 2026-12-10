@@ -13,8 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .data import get_dataset
 from .engine import build_run
-from .market import COMPANY, build_market_run
-from .market_prices import MarketDataUnavailable, load_market_prices
+from .market import COMPANY, COMPANIES, build_market_run
+from .market_prices import MarketDataUnavailable, load_market_prices, market_universe, BENCHMARK
 from .events import eligible_events, load_catalog
 from .provider import apply_debate
 from .store import RunStore
@@ -22,7 +22,7 @@ from .store import RunStore
 
 class AnalyzeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    company_id: str = Field(pattern=r"^(RELIANCE|A\d{2})$")
+    company_id: str = Field(pattern=r"^(RELIANCE|TCS|INFY|HDFCBANK|A\d{2})$")
 
 
 class ShockRequest(AnalyzeRequest):
@@ -33,8 +33,8 @@ class ShockRequest(AnalyzeRequest):
     scenario: Literal["rate_hike"] | None = None
 
 
-def create_app(db_path: str | Path | None = None) -> FastAPI:
-    app = FastAPI(title="Signal Ledger", version="0.1.0", description="NSE paper research and synthetic test cases.")
+def create_app(db_path: str | Path | None = None, *, test_fixtures: bool = False) -> FastAPI:
+    app = FastAPI(title="Signal Ledger", version="0.1.0", description="Real NSE paper research.")
     default_db = Path(__file__).resolve().parents[2] / "runtime" / "runs.sqlite3"
     store = RunStore(db_path or os.getenv("DESK_DB_PATH", str(default_db)))
     app.state.store = store
@@ -65,23 +65,23 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
 
     def load(run_id):
         run = store.get(run_id)
-        if run is None:
+        if run is None or (not test_fixtures and run.get("mode") != "market"):
             raise HTTPException(404, "Run not found.")
         return run
 
     def check_company(company_id):
-        if company_id != COMPANY["id"] and company_id not in {c["id"] for c in get_dataset()["companies"]}:
+        if company_id not in COMPANIES and (not test_fixtures or company_id not in {c["id"] for c in get_dataset()["companies"]}):
             raise HTTPException(404, "Company not found in this dataset.")
 
     async def execute(company_id, shock=None, parent=None):
         check_company(company_id)
         async with gate:
             started = perf_counter()
-            builder = build_market_run if company_id == COMPANY["id"] else build_run
+            builder = build_market_run if company_id in COMPANIES else build_run
             try:
                 run = await asyncio.to_thread(builder, company_id, shock, parent)
             except MarketDataUnavailable as error:
-                raise HTTPException(503, "NSE data unavailable. Retry or select a synthetic company.") from error
+                raise HTTPException(503, "Real market data unavailable. Retry or select another NSE stock.") from error
             run = await apply_debate(run)
             run["metrics"]["duration_ms"] = round((perf_counter() - started) * 1000, 2)
             store.save(run)
@@ -89,13 +89,15 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
 
     @app.get("/api/health")
     def health():
-        return {"status": "ok", "mode": "mixed"}
+        return {"status": "ok", "mode": "mixed" if test_fixtures else "market"}
 
     @app.get("/api/preview")
-    def preview():
+    def preview(company_id: str = "RELIANCE"):
         """Read only completed closes without creating a research run."""
+        if company_id not in COMPANIES:
+            raise HTTPException(404, "Market company not found.")
         try:
-            snapshot = load_market_prices()
+            snapshot = load_market_prices(company_id) if company_id != "RELIANCE" else load_market_prices()
         except MarketDataUnavailable as error:
             raise HTTPException(503, "NSE preview unavailable.") from error
         return {"prices": snapshot["prices"][-60:], "url": snapshot["history"]["url"],
@@ -103,8 +105,46 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
 
     @app.get("/api/companies")
     def companies():
-        fixtures = [{k: c[k] for k in ("id", "name", "sector")} for c in get_dataset()["companies"]]
-        return {"companies": [COMPANY, *fixtures], "mode": "mixed"}
+        fixtures = [{k: c[k] for k in ("id", "name", "sector")} for c in get_dataset()["companies"]] if test_fixtures else []
+        return {"companies": [*COMPANIES.values(), *fixtures], "mode": "mixed" if test_fixtures else "market"}
+
+    @app.get("/api/market/releases")
+    def market_releases(symbol: str):
+        from .providers import releases
+        if symbol not in COMPANIES:
+            raise HTTPException(404, "Unknown instrument")
+        return {"feeds": releases(symbol)}
+
+    @app.get("/api/market/watchlist")
+    async def watchlist(refresh: bool = False):
+        async with gate:
+            universe = await asyncio.to_thread(market_universe, cached_only=not refresh)
+        rows = []
+        for symbol, result in universe.items():
+            data = result["data"]
+            company = COMPANIES.get(symbol, {"id": BENCHMARK, "name": "NIFTY 50", "sector": "Benchmark"})
+            if not data:
+                rows.append({**company, "error": result["error"]})
+                continue
+            series = data["prices"]
+            rows.append({**company, "quote": data["quote"], "history": data["history"],
+                         "cache_status": data["cache_status"], "warnings": data["warnings"],
+                         "sessions": len(series), "prices": series[-60:],
+                         "change_20": series[-1]["close"] / series[-21]["close"] - 1})
+        return {"rows": rows, "mode": "market"}
+
+    @app.get("/api/runs")
+    def recent_runs(limit: int = 30):
+        return {"runs": store.recent(max(1, min(100, limit)), mode=None if test_fixtures else "market")}
+
+    @app.post("/api/runs/{run_id}/commit")
+    def commit(run_id: str):
+        run = load(run_id)
+        return store.commit_forecast(run)
+
+    @app.get("/api/commitments")
+    def commitments():
+        return {"commitments": store.commitments(mode=None if test_fixtures else "market")}
 
     @app.post("/api/runs")
     async def analyze(payload: AnalyzeRequest):
@@ -113,7 +153,7 @@ def create_app(db_path: str | Path | None = None) -> FastAPI:
     @app.get("/api/events")
     def events(company_id: str, run_id: str | None = None):
         check_company(company_id)
-        if company_id == COMPANY["id"]:
+        if company_id in COMPANIES:
             if not run_id:
                 raise HTTPException(422, "Select a saved market run.")
             run = load(run_id)

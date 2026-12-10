@@ -33,7 +33,7 @@ class WorkflowTests(TestCase):
 
     @patch.dict("os.environ", {"DESK_AGENT_MODE": "offline", "DESK_EVENT_CATALOG": ""})
     def test_public_event_path_changes_thesis_and_round_trips_citations(self):
-        with TemporaryDirectory() as directory, TestClient(create_app(Path(directory) / "runs.db")) as client:
+        with TemporaryDirectory() as directory, TestClient(create_app(Path(directory) / "runs.db", test_fixtures=True)) as client:
             baseline = client.post("/api/runs", json={"company_id": "A01"}).json()
             release = client.get("/api/events?company_id=A01").json()["events"][0]
             item = {key: release[key] for key in ("headline", "body", "source_type")}

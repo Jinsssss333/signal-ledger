@@ -23,7 +23,7 @@ class ApiAcceptanceTests(unittest.TestCase):
             "OPENAI_API_KEY": "",
         })
         self.environment.start()
-        self.client = TestClient(create_app(db_path=self.db_path))
+        self.client = TestClient(create_app(db_path=self.db_path, test_fixtures=True))
 
     def tearDown(self):
         self.client.close()
@@ -146,7 +146,7 @@ class ApiAcceptanceTests(unittest.TestCase):
 
     def test_run_survives_app_recreation_and_export_matches(self):
         original = self.create_run()
-        with TestClient(create_app(db_path=self.db_path)) as second:
+        with TestClient(create_app(db_path=self.db_path, test_fixtures=True)) as second:
             stored = second.get(f"/api/runs/{original['id']}")
             self.assertEqual(stored.status_code, 200)
             self.assertEqual(stored.json(), original)
@@ -165,3 +165,23 @@ class ApiAcceptanceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RealDataOnlyTests(unittest.TestCase):
+    def test_production_hides_fixture_runs_and_commitments(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db = Path(directory) / "runs.sqlite3"
+            with TestClient(create_app(db, test_fixtures=True)) as fixture:
+                run = fixture.post("/api/runs", json={"company_id":"A01"}).json()
+                self.assertEqual(fixture.post(f"/api/runs/{run['id']}/commit").status_code, 200)
+            with TestClient(create_app(db)) as client:
+                self.assertEqual(client.get("/api/health").json()["mode"], "market")
+                self.assertEqual([c["id"] for c in client.get("/api/companies").json()["companies"]],
+                                 ["RELIANCE","TCS","INFY","HDFCBANK"])
+                self.assertEqual(client.post("/api/runs", json={"company_id":"A01"}).status_code, 404)
+                self.assertEqual(client.get("/api/events?company_id=A01").status_code,404)
+                self.assertEqual(client.get("/api/runs").json()["runs"],[])
+                self.assertEqual(client.get("/api/commitments").json()["commitments"],[])
+                self.assertEqual(client.get(f"/api/runs/{run['id']}").status_code,404)
+                self.assertEqual(client.get(f"/api/runs/{run['id']}/export").status_code,404)
+                self.assertEqual(client.post(f"/api/runs/{run['id']}/commit").status_code,404)

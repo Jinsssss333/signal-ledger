@@ -36,7 +36,7 @@ def verify_claims(claims, evidence, cutoff):
                 original = indexed[identifier]
                 match = re.fullmatch(r"Synthetic price row: session (\d+), close ([0-9.]+) scaled units\.", original["text"])
                 if original.get("date"):
-                    match = re.fullmatch(r"RELIANCE session (\d+), close ([0-9.]+) INR on " + re.escape(original["date"]), original["text"])
+                    match = re.fullmatch(r"[A-Z][A-Z0-9]* session (\d+), close ([0-9.]+) INR on " + re.escape(original["date"]), original["text"])
                 if original["source_type"] != "PRICE" or match is None:
                     raise ValueError("Calculation source is not a price row")
                 source_rows.append((int(match[1]), float(match[2])))
@@ -53,7 +53,7 @@ def add_return(company_id, prices, evidence, claims, history=None):
     first, last = prices[-21], prices[-1]
     for row in (first, last):
         if history:
-            text = f"RELIANCE session {row['session']}, close {row['close']} INR on {row['date']}"
+            text = f"{company_id} session {row['session']}, close {row['close']} INR on {row['date']}"
             record = passage(f"{company_id}-prices", row["session"], text, "PRICE", row["session"])
             record.update(date=row["date"], provider=history["provider"], url=history["url"], passage=row["date"])
             evidence.append(record)

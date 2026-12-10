@@ -53,7 +53,7 @@ export function BacktestPanel({ portfolio, market }: { portfolio: Run["portfolio
     <section className="panel">
       <div className="section-head">
         <div>
-          <span className="eyebrow">{market ? "SINGLE-STOCK REPLAY" : "SYNTHETIC BACKTEST"}</span>
+          <span className="eyebrow">{market ? "MARKET REPLAY" : "SYNTHETIC BACKTEST"}</span>
           <h2>Historical performance</h2>
         </div>
         <span className="caption">Next-close fill · 0.1% cost/trade · {test.observations} sessions</span>
@@ -74,7 +74,7 @@ export function BacktestPanel({ portfolio, market }: { portfolio: Run["portfolio
             </tr>
           </thead>
           <tbody>
-            {([["Desk", test.strategy], [market ? "100% RELIANCE" : "Equal weight", test.benchmark]] as const).map(([name, result]) => (
+            {([["Desk", test.strategy], [test.assumptions?.benchmark?.toString() ?? "Equal weight", test.benchmark]] as const).map(([name, result]) => (
               <tr key={name}>
                 <th scope="row">{name}</th>
                 <td>{percent(result.net_return)}</td>
@@ -207,7 +207,7 @@ export function ModelComparisonPanel({ forecast }: { forecast: Run["forecast"] }
                     <td>S{v.outcome_session}</td>
                     <td>{percent(v.baseline_probability)}</td>
                     <td>{percent(v.momentum_probability)}</td>
-                    <td>{v.outcome ? "Gain" : "Flat/Loss"}</td>
+                    <td>{v.outcome ? "Occurred" : "Did not occur"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -224,7 +224,7 @@ export function ReliabilityPanel({ forecast }: { forecast: Run["forecast"] }) {
   return (
     <section className="panel">
       <span className="eyebrow">CALIBRATION BINS</span>
-      <h2>Predictions vs. actual gains</h2>
+      <h2>Predictions vs. actual outcomes</h2>
       <p className="muted">Small samples limit confidence in these estimates.</p>
       <div className="table-wrap">
         <table>
@@ -232,7 +232,7 @@ export function ReliabilityPanel({ forecast }: { forecast: Run["forecast"] }) {
             <tr>
               <th>Predicted range</th>
               <th>Average prediction</th>
-              <th>Actual gains</th>
+              <th>Observed event rate</th>
               <th>Windows</th>
             </tr>
           </thead>

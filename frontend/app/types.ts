@@ -60,12 +60,13 @@ export type Run = {
   mode: string;
   dataset_hash: string;
   company: Company;
-  prices: { session: number; close: number; date?: string }[];
+  prices: { session: number; close: number; date?: string; open?: number; high?: number; low?: number; volume?: number }[];
   market?: {
     quote: { price: number; as_of: string; kind: string; provider: string; url: string; fetched_at: string };
     history: { basis: string; provider: string; url: string; as_of: string };
     cache_status: string;
     warnings: string[];
+    benchmark?: { name: string; prices: Run['prices']; history: { basis: string; provider: string; url: string; as_of: string } } | null;
   };
   forecast: {
     probability: number;

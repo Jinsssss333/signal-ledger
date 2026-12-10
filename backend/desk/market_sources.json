@@ -39,5 +39,51 @@
     "document_sha256": "a7f06e440c64ff0297da6e4acdd3d9cffba50b90dbbd60f2ca292b16132b5be6",
     "scope": "ALL",
     "impact": "funding_pressure"
+  },
+  "companies": {
+    "TCS": {
+      "filing": {
+        "document_id": "tcs-q2fy27-20261008",
+        "provider": "Tata Consultancy Services",
+        "title": "Q2 FY27 consolidated results",
+        "url": "https://www.tcs.com/content/dam/tcs/investor-relations/financial-statements/2026-27/q2/IND%20AS/Press%20Release%20-%20INR.pdf#page=1",
+        "published_at": "2026-10-08T23:59:59+05:30",
+        "precision": "date",
+        "passage": "Highlights of the quarter ended September 30, 2026",
+        "text": "Q2 Revenue at ₹73,188 crore; Growth +1.3% QoQ, +11.2% YoY in INR, +0.5% QoQ in CC",
+        "sha256": "9c4e72e58c57e1c016785cd95bfc8a8c8e3fe9684841e5c87d4c61587974bf21",
+        "verification": "Reviewed against publisher text on 2026-12-10; source file bytes not downloaded.",
+        "page": 1
+      }
+    },
+    "INFY": {
+      "filing": {
+        "document_id": "infy-q2fy27-20261023",
+        "provider": "Infosys (SEC Exhibit 99.2)",
+        "title": "Q2 FY27 IFRS USD press release",
+        "url": "https://www.sec.gov/Archives/edgar/data/1067491/000106749126000042/exv99w02.htm",
+        "published_at": "2026-10-23T23:59:59+05:30",
+        "precision": "date",
+        "passage": "Exhibit 99.2, opening guidance headline",
+        "text": "FY 27 revenue guidance revised to 1%-2% and margin guidance retained at 20%-22%",
+        "sha256": "018634e39b6396855c402c0ad900e15684ad258e95a4791cdcebae8be4c99b33",
+        "verification": "Reviewed against publisher text on 2026-12-10; source file bytes not downloaded."
+      }
+    },
+    "HDFCBANK": {
+      "filing": {
+        "document_id": "hdfcbank-q2fy27-20261017",
+        "provider": "HDFC Bank",
+        "title": "Q2 FY27 earnings presentation",
+        "url": "https://www.hdfc.bank.in/content/dam/hdfcbankpws/in/en/pdf/about-us/financial-results/2026-2027/quarter-2/q2fy27-earnings-presentation.pdf#page=2",
+        "published_at": "2026-10-17T23:59:59+05:30",
+        "precision": "date",
+        "passage": "Page 2, key performance metrics",
+        "text": "PAT for the quarter ₹ 195 bn; RoA of 1.78%; RoE of 13.5%",
+        "sha256": "569e280af91c4bf23d70254c8ef31dad0fceb162b0f1d6c8e5e13e1a11cf10cb",
+        "verification": "Reviewed against publisher text on 2026-12-10; source file bytes not downloaded.",
+        "page": 2
+      }
+    }
   }
 }
