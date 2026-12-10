@@ -38,7 +38,7 @@ function PriceChart({ prices, market }: Pick<Run, "prices" | "market">) {
       <polyline points={coords} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round"/>
       <text x="54" y="237">{points[0].date ?? "Session " + points[0].session}</text><text x="680" y="237" textAnchor="end">{points.at(-1)?.date ?? "Session " + points.at(-1)?.session}</text>
     </svg>
-    <p className="caption">{market ? <a href={market.history.url} target="_blank" rel="noopener noreferrer">{market.history.provider} · {market.history.basis}</a> : "Synthetic scaled prices · Relative sessions"}</p>
+    <p className="caption">{market ? <a href={market.history.url} target="_blank" rel="noopener noreferrer" title={market.history.basis}>{market.history.provider} · Unadjusted closes ↗</a> : "Synthetic scaled prices · Relative sessions"}</p>
   </section>;
 }
 
@@ -69,7 +69,7 @@ export default function Desk() {
     try {
       const next = await api<Run>("/api/runs", { company_id: id });
       if (request !== generation.current) return;
-      setRun(next); setPrevious(null); setCompanyId(id);
+      setRun(next);
       setHeadline(""); setBody(""); setSource("SOCIAL_POST"); setScenario(undefined);
     } catch (e) { if (request === generation.current) setError(e instanceof Error ? e.message : "Research could not be loaded."); }
     finally { if (request === generation.current) setBusy(false); }
@@ -127,7 +127,11 @@ export default function Desk() {
     setBusy(true); setError("");
     try {
       const result = await api<Run>("/api/feed/inject", { parent_run_id: run.id, company_id: run.company.id, headline, body, source_type: source, ...(scenario ? { scenario } : {}) });
-      setPrevious(run); setRun(result);
+      setPrevious(run);
+      setRun(result);
+      if (window.matchMedia("(max-width: 920px)").matches) {
+        requestAnimationFrame(() => document.getElementById("verification")?.scrollIntoView());
+      }
     } catch (e) { setError(e instanceof Error ? e.message : "The shock could not be evaluated."); }
     finally { setBusy(false); }
   }
@@ -141,6 +145,11 @@ export default function Desk() {
 
   const market = run?.market;
   const latest = run?.security.items.at(-1);
+  function changeTab(next: Tab) {
+    setTab(next);
+    window.scrollTo(0, 0);
+  }
+
   function citation(id: string) {
     const evidence = run?.evidence.find(item => item.id === id);
     const name = evidence?.source_type === "PRICE" ? evidence.passage : evidence?.provider ?? id;
@@ -148,8 +157,15 @@ export default function Desk() {
   }
 
   return <div className="desk">
-    <header className="mast">
+    <aside className="rail">
       <Brand/>
+      <nav className="tabs" aria-label="Research sections">
+        {tabs.map(name => <button key={name} aria-current={tab === name ? "page" : undefined} onClick={() => changeTab(name)}>{name}</button>)}
+      </nav>
+    </aside>
+    <div className="workspace">
+    <header className="mast">
+      <strong>{tab}</strong>
       <span className="eyebrow">Paper trading</span>
       {run && <a className="outline" href={`/api/runs/${run.id}/export`} download>Export run ↓</a>}
     </header>
@@ -171,9 +187,7 @@ export default function Desk() {
         </div>
       </div>
       {market?.warnings.map(w => <p key={w} className="notice">{w}</p>)}
-      <nav className="tabs" aria-label="Research sections">
-        {tabs.map(name => <button key={name} aria-current={tab === name ? "page" : undefined} onClick={() => setTab(name)}>{name}</button>)}
-      </nav>
+
         {error && <div className="error-box" role="alert"><div><strong>Research unavailable</strong><p>{error}</p></div><button className="button secondary" disabled={busy} onClick={() => void retry()}>Retry connection</button></div>}
         {run?.provider_error && <div className="notice" role="status">{run.provider_error}</div>}
         {busy && <p role="status" className="notice">Checking sources and prices…</p>}
@@ -185,7 +199,7 @@ export default function Desk() {
               <h2>Chance of a price gain</h2>
               <p className="caption">{run.forecast.sample_count} historical windows{market && ` · Through ${run.prices.at(-1)?.date}`}</p>
               <details><summary>Calculation</summary><p>{run.forecast.method}</p><p>{run.forecast.status}</p>
-                <button className="text-button" onClick={() => setTab("Run details")}>View validation →</button>
+                <button className="text-button" onClick={() => changeTab("Run details")}>View validation →</button>
               </details>
             </section>
             <PriceChart prices={run.prices} market={market}/>
@@ -195,28 +209,31 @@ export default function Desk() {
               <h2>Evidence</h2>
               {run.claims.map(claim => <article className="claim" key={claim.id}>
                 <span className="eyebrow">{claim.id} / {claim.status === "calculated" ? "Price return" : label(run.evidence.find(e => e.id === claim.evidence_ids[0])?.source_type ?? "source")}</span>
-                <p>{claim.text}</p><div className="citation-row">{claim.evidence_ids.map(citation)}</div>
+                {claim.status === "calculated" && claim.calculation?.operation === "close_ratio_minus_one"
+                  ? <details><summary>{(claim.calculation.result * 100).toFixed(2)}% over 20 sessions</summary><p>{claim.text}</p></details>
+                  : <p>{claim.text}</p>}
+                <div className="citation-row">{claim.evidence_ids.map(citation)}</div>
               </article>)}
             </section>
             <section className="panel">
               <h2>Risks</h2>
               <ul className="risk-list">{run.verdict.risks.map(risk => <li key={risk}>{risk}</li>)}</ul>
-              <button className="text-button" onClick={() => setTab("Debate")}>Compare analysts →</button>
+              <button className="text-button" onClick={() => changeTab("Debate")}>Compare analysts →</button>
             </section>
           </div>
         </>}
 
         {run && tab === "Debate" && <>
-          <p className="caption">{run.agent_mode === "local" ? "Local model debate" : "Rule-based analysis"} · Select a claim ID to inspect its source.</p>
+          <p className="caption">{run.agent_mode === "local" ? "Local model debate" : "Rule-based analysis"}</p>
           <div className="agent-grid">{run.agents.map((agent, i) => <article className="panel agent-card" key={agent.id}><div className="agent-top"><span className="agent-avatar">{["F", "Q", "S"][i] || "A"}</span><div><h2>{agent.name}</h2><span className="caption">{agent.perspective}</span></div></div><p>{agent.summary}</p><div className="agent-evidence">{agent.claim_ids.map(id => <a key={id} href={`#claim-${id}`} className="citation">{id}</a>)}</div><div className="debate-turn"><span className="eyebrow">CHALLENGE</span><p>{agent.challenge}</p></div><div className="debate-turn"><span className="eyebrow">RESPONSE</span><p>{agent.reply}</p></div></article>)}</div>
-          <section className="panel judge-panel"><div><span className="eyebrow">JUDGE SYNTHESIS</span><h2>Conclusion</h2><p className="thesis">{run.verdict.summary}</p><div className="citation-row">{run.verdict.claim_ids?.map(id => <a key={id} href={`#claim-${id}`} className="citation">{id}</a>)}</div></div><div><strong>Points of disagreement</strong><ul className="risk-list">{run.verdict.disagreements.map((v, i) => <li key={i}>{v}</li>)}</ul></div></section>
-          <section className="panel"><span className="eyebrow">SHARED EVIDENCE REGISTER</span>{run.claims.map(c => <article key={c.id} id={`claim-${c.id}`} className="claim-register"><strong>{c.id}</strong><p>{c.text}</p><div className="citation-row">{c.evidence_ids.map(id => <button className="citation" key={id} onClick={() => openEvidence(id)}>{id}</button>)}</div></article>)}</section>
+          <section className="panel judge-panel"><div><h2>Conclusion</h2><p className="thesis">{run.verdict.summary}</p><div className="citation-row">{run.verdict.claim_ids?.map(id => <a key={id} href={`#claim-${id}`} className="citation">{id}</a>)}</div></div><div><strong>Disagreements</strong><ul className="risk-list">{run.verdict.disagreements.map((v, i) => <li key={i}>{v}</li>)}</ul></div></section>
+          <section className="panel"><span className="eyebrow">Evidence</span>{run.claims.map(c => <article key={c.id} id={`claim-${c.id}`} className="claim-register"><strong>{c.id}</strong><p>{c.text}</p><div className="citation-row">{c.evidence_ids.map(citation)}</div></article>)}</section>
         </>}
 
         {run && tab === "Paper portfolio" && <>
-          <div className="stat-grid"><Stat title="Cash allocation" value={pct(run.portfolio.cash_weight)} note="Unallocated capital stays in cash"/><Stat title="Position limit" value={pct(run.portfolio.max_position)} note="Maximum per company"/><Stat title="Sector limit" value={pct(run.portfolio.max_sector)} note="Maximum per known sector"/><Stat title="Backtest drawdown" value={run.portfolio.drawdown == null ? "Unavailable" : pct(run.portfolio.drawdown)} note="Largest historical fall from peak"/></div>
+          <div className="stat-grid"><Stat title="Cash allocation" value={pct(run.portfolio.cash_weight)}/><Stat title="Position limit" value={pct(run.portfolio.max_position)}/><Stat title="Sector limit" value={pct(run.portfolio.max_sector)}/><Stat title="Backtest drawdown" value={run.portfolio.drawdown == null ? "Unavailable" : pct(run.portfolio.drawdown)}/></div>
           <BacktestPanel portfolio={run.portfolio} market={!!market}/>
-          <div className="content-grid"><section className="panel"><span className="eyebrow">ILLUSTRATIVE ALLOCATION</span><h2>Target weights</h2><div className="table-wrap"><table><thead><tr><th>Company</th><th>Sector</th><th className="numeric">Weight</th></tr></thead><tbody>{run.portfolio.positions.map(p => <tr key={p.company_id}><td><strong>{p.company_id}</strong></td><td>{p.sector}</td><td className="numeric">{pct(p.weight)}</td></tr>)}<tr className="cash-row"><td>Cash</td><td>Unallocated</td><td className="numeric">{pct(run.portfolio.cash_weight)}</td></tr></tbody></table></div></section><section className="panel"><span className="eyebrow">HYPOTHETICAL STRESS TESTS</span><h2>Stress tests</h2>{run.portfolio.stress_tests.map((s, i) => <article className="stress-row" key={i}><div className="section-head"><strong>{s.name}</strong><span className="loss">{pct(Math.abs(s.loss))} loss</span></div><p>{s.assumption}</p></article>)}<p className="caption">Scenario losses are conditional arithmetic, not predicted outcomes. Limits cannot guarantee protection against market gaps.</p></section></div>
+          <div className="content-grid"><section className="panel"><h2>Target weights</h2><div className="table-wrap"><table><thead><tr><th>Company</th><th>Sector</th><th className="numeric">Weight</th></tr></thead><tbody>{run.portfolio.positions.map(p => <tr key={p.company_id}><td><strong>{p.company_id}</strong></td><td>{p.sector}</td><td className="numeric">{pct(p.weight)}</td></tr>)}<tr className="cash-row"><td>Cash</td><td>Unallocated</td><td className="numeric">{pct(run.portfolio.cash_weight)}</td></tr></tbody></table></div></section><section className="panel"><h2>Stress tests</h2>{run.portfolio.stress_tests.map((s, i) => <article className="stress-row" key={i}><div className="section-head"><strong>{s.name}</strong><span className="loss">{pct(Math.abs(s.loss))} loss</span></div><p>{s.assumption}</p></article>)}<p className="caption">Hypothetical losses.</p></section></div>
         </>}
 
         {run && tab === "Market shock" && <>
@@ -243,7 +260,7 @@ export default function Desk() {
                 <button className="button primary" type="submit" disabled={busy || !headline.trim() || !body.trim()}>{busy ? "Checking…" : "Inject and rerun →"}</button>
               </form>
             </section>
-            <section className="panel" aria-live="polite">
+            <section id="verification" className="panel" aria-live="polite">
               <span className="eyebrow">Verification</span>
               {latest && previous ? <>
                 <h2 className="status">{label(latest.status)}</h2>
@@ -252,37 +269,44 @@ export default function Desk() {
                   <span>Gain probability</span><strong>{pct(previous.forecast.probability)} → {pct(run.forecast.probability)}</strong>
                   <span>Cash</span><strong>{pct(previous.portfolio.cash_weight)} → {pct(run.portfolio.cash_weight)}</strong>
                 </div>
-                <p>Only completed prices drive the forecast.</p>
+                <p>Forecast based on completed closes.</p>
                 {run.verdict.summary !== previous.verdict.summary ? <>
-                  <h3>Updated conclusion</h3><p>{run.verdict.summary}</p>
+                  <h3>Updated conclusion</h3>
+                  <p>{run.verdict.summary.startsWith(previous.verdict.summary) ? run.verdict.summary.slice(previous.verdict.summary.length).trim() : run.verdict.summary}</p>
                   {run.claims.filter(c => !previous.claims.some(old => old.id === c.id)).flatMap(c => c.evidence_ids.map(citation))}
                   <details><summary>Previous conclusion</summary><p>{previous.verdict.summary}</p></details>
-                </> : <p>The conclusion stayed the same.</p>}
+                </> : <p>No change to the conclusion.</p>}
                 <details><summary>Feed history ({run.security.items.length})</summary>
                   {run.security.items.slice().reverse().map(item => <article key={item.id}><strong>{label(item.status)}</strong><pre>{item.text}</pre></article>)}
                 </details>
-                <button className="text-button" onClick={() => setTab("Paper portfolio")}>Review portfolio →</button>
-              </> : <><h2>Awaiting an item</h2><p>Choose a preset or paste a report. The desk checks it against dated primary sources.</p></>}
+                <button className="text-button" onClick={() => changeTab("Paper portfolio")}>Review portfolio →</button>
+              </> : <><h2>Awaiting an item</h2><p>Select a preset or paste a report.</p></>}
             </section>
           </div>
         </>}
 
         {run && tab === "Run details" && <>
-          <div className="stat-grid"><Stat title={market ? "Brier score" : "Synthetic Brier score"} value={decimal(run.forecast.brier)} note="Lower scores are better"/><Stat title="Momentum Brier" value={decimal(run.forecast.momentum_brier ?? null)} note="Measured on the same forecast windows"/><Stat title="Validation observations" value={String(run.forecast.validation_count)} note="Rows are not independent market regimes"/><Stat title="Run latency" value={`${(run.metrics.duration_ms / 1000).toFixed(2)}s`} note="Measured on this server"/></div>
+          <div className="stat-grid"><Stat title={market ? "Brier score" : "Synthetic Brier score"} value={decimal(run.forecast.brier)} note="Lower is better"/><Stat title="Momentum Brier" value={decimal(run.forecast.momentum_brier ?? null)}/><Stat title="Validation observations" value={String(run.forecast.validation_count)}/><Stat title="Run latency" value={`${(run.metrics.duration_ms / 1000).toFixed(2)}s`}/></div>
           <ReliabilityPanel forecast={run.forecast}/>
-          <div className="content-grid"><section className="panel"><span className="eyebrow">REPRODUCIBILITY</span><h2>Run record</h2><dl className="record"><dt>Run ID</dt><dd>{run.id}</dd><dt>Parent run</dt><dd>{run.parent_run_id || "Original analysis"}</dd><dt>Created</dt><dd>{run.created_at}</dd><dt>Dataset hash</dt><dd>{run.dataset_hash}</dd><dt>Method</dt><dd>{run.forecast.method}</dd>{market && <><dt>Quote fetched</dt><dd>{ist(market.quote.fetched_at)}</dd></>}<dt>Data mode</dt><dd>{run.mode}</dd><dt>Agent mode</dt><dd>{run.agent_mode || "offline"}</dd></dl></section><section className="panel"><span className="eyebrow">LOCAL ENGINE</span><h2>Runtime</h2><dl className="record"><dt>Provider calls</dt><dd>{run.metrics.provider_calls}</dd><dt>Reported tokens</dt><dd>{run.metrics.tokens ?? "Unavailable"}</dd><dt>Provider cost</dt><dd>{run.metrics.estimated_cost_usd === null ? "Unavailable: pricing not configured" : `$${run.metrics.estimated_cost_usd.toFixed(4)}`}</dd></dl><div className="method-box"><strong>Interpret metrics carefully</strong><p>Small samples and overlapping training windows limit confidence in the forecast. Historical gains can reverse.</p></div></section></div>
+          <div className="content-grid"><section className="panel"><h2>Run record</h2><dl className="record"><dt>Run ID</dt><dd>{run.id}</dd><dt>Parent run</dt><dd>{run.parent_run_id || "Original analysis"}</dd><dt>Created</dt><dd>{run.created_at}</dd><dt>Dataset hash</dt><dd>{run.dataset_hash}</dd><dt>Method</dt><dd>{run.forecast.method}</dd>{market && <><dt>Quote fetched</dt><dd>{ist(market.quote.fetched_at)}</dd></>}<dt>Data mode</dt><dd>{run.mode}</dd><dt>Agent mode</dt><dd>{run.agent_mode || "offline"}</dd></dl></section><section className="panel"><h2>Runtime</h2><dl className="record"><dt>Provider calls</dt><dd>{run.metrics.provider_calls}</dd><dt>Reported tokens</dt><dd>{run.metrics.tokens ?? "Unavailable"}</dd><dt>Provider cost</dt><dd>{run.metrics.estimated_cost_usd === null ? "Unavailable: pricing not configured" : `$${run.metrics.estimated_cost_usd.toFixed(4)}`}</dd></dl><div className="method-box"><strong>Sample limits</strong><p>Small samples and overlapping training windows limit confidence in the forecast. Historical gains can reverse.</p></div></section></div>
         </>}
         <footer className="disclosure">{run?.disclaimer ?? "Educational paper research only."}</footer>
       </main>
+    </div>
     <dialog aria-label="Original source passage" className="evidence-dialog" ref={dialog} onClose={() => setSelectedEvidence(null)} onClick={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
       {selectedEvidence && <div className="evidence-content"><div className="section-head"><div><span className="eyebrow">EVIDENCE</span><h2>Source passage</h2></div><button className="close-button" aria-label="Close evidence" onClick={() => dialog.current?.close()}>×</button></div><span className="badge neutral">{selectedEvidence.provider ?? "Synthetic source"}</span><blockquote>{selectedEvidence.text}</blockquote><dl className="record">{selectedEvidence.url?.startsWith("https://") && <><dt>Original</dt><dd><a href={selectedEvidence.url} target="_blank" rel="noopener noreferrer">Open source ↗</a></dd></>}
         {selectedEvidence.published_at && <><dt>Published</dt><dd>{selectedEvidence.precision === "date" ? selectedEvidence.published_at.slice(0, 10) : ist(selectedEvidence.published_at)}</dd></>}
         {selectedEvidence.interpretation && <><dt>Desk interpretation</dt><dd>{selectedEvidence.interpretation}</dd></>}
-        <dt>Document</dt><dd>{selectedEvidence.document_id}</dd><dt>Passage</dt><dd>{String(selectedEvidence.passage)}</dd><dt>Source type</dt><dd>{selectedEvidence.source_type}</dd><dt>Available session</dt><dd>{selectedEvidence.available_session}</dd><dt>Content SHA-256</dt><dd>{selectedEvidence.sha256}</dd></dl><p className="caption"></p></div>}
+        <dt>Passage</dt><dd>{String(selectedEvidence.passage)}</dd><dt>Source type</dt><dd>{selectedEvidence.source_type}</dd></dl>
+        <details><summary>Source details</summary><dl className="record">
+          <dt>Document</dt><dd>{selectedEvidence.document_id}</dd>
+          <dt>Session</dt><dd>{selectedEvidence.available_session}</dd>
+          <dt>SHA-256</dt><dd>{selectedEvidence.sha256}</dd>
+        </dl></details></div>}
     </dialog>
   </div>;
 }
 
-function Stat({ title, value, note }: { title: string; value: string; note: string }) {
-  return <section className="panel stat"><span className="eyebrow">{title}</span><strong>{value}</strong><p>{note}</p></section>;
+function Stat({ title, value, note }: { title: string; value: string; note?: string }) {
+  return <section className="panel stat"><span className="eyebrow">{title}</span><strong>{value}</strong>{note && <p>{note}</p>}</section>;
 }

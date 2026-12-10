@@ -11,7 +11,7 @@ export type Run = {
     cache_status: string; warnings: string[];
   };
   forecast: { probability: number; target: string; horizon: number; method: string; model?: string; sample_count: number; brier: number | null; baseline_brier: number | null; momentum_brier?: number | null; challenger_brier?: number | null; validation_count: number; status: string; reliability?: {lower:number;upper:number;count:number;mean_probability:number;event_rate:number}[] };
-  claims: { id: string; text: string; evidence_ids: string[]; status: string }[];
+  claims: { id: string; text: string; evidence_ids: string[]; status: string; calculation?: { operation: string; result: number } }[];
   evidence: Evidence[];
   agents: { id: string; name: string; perspective: string; summary: string; claim_ids: string[]; challenge: string; reply: string }[];
   verdict: { summary: string; risks: string[]; disagreements: string[]; claim_ids?: string[] };

@@ -66,21 +66,21 @@ export default function Home() {
   return <main className="intro">
     <header className="mast">
       <Brand/>
-      <nav><a href="#how">How it works</a><Link className="outline" href="/dashboard">Dashboard ↗</Link></nav>
+      <nav><a href="#how">Project overview</a><Link className="outline" href="/dashboard">Dashboard ↗</Link></nav>
     </header>
     <section className="hero">
-      <h1>Signal in<br/>the noise.</h1>
-      <p>Indian stock research with a source behind every claim.</p>
+      <h1>Signal<br/>Ledger.</h1>
+      <p>Signal Ledger checks Indian stock claims against filings, news and NSE prices, then estimates the chance of a gain over 20 trading sessions.</p>
       <MarketBrief/>
       <Link className="primary button launch" href="/dashboard">Open dashboard <span aria-hidden="true">→</span></Link>
     </section>
     <section className="how" id="how">
-      <h2>How it works</h2>
+      <h2>Project overview</h2>
       <ol>
-        <li><strong>Check the forecast.</strong> See the estimated chance of a gain over 20 trading sessions.</li>
-        <li><strong>Trace the evidence.</strong> Open the filing, inspect the headlines and compare three analyst views.</li>
-        <li><strong>Test a market shock.</strong> Replay an RBI decision or submit a rumour. See what changes.</li>
-        <li><strong>Review the risk.</strong> Inspect the paper portfolio, compare past results and export the run.</li>
+        <li><strong>Forecast.</strong> Historical prices show how often the stock gained over similar periods.</li>
+        <li><strong>Evidence.</strong> Three analysts examine company results, price trends and news. Each claim links to a source.</li>
+        <li><strong>Market shocks.</strong> Verified releases can change the analysis. Unsupported claims stay out.</li>
+        <li><strong>Risk.</strong> A paper portfolio shows allocations, past losses and stress tests.</li>
       </ol>
       <Link className="text-button" href="/dashboard">Open dashboard →</Link>
     </section>
