@@ -1,6 +1,17 @@
 # Signal Ledger
 
-A local paper research desk for PromptWaves. The default RELIANCE analysis uses free NSE data and built-in rule-based analysts. It needs internet access for the initial prices, with no API key, brokerage account or paid model. Twelve fictional companies support offline testing.
+Signal Ledger is an auditable paper research desk for the PromptWaves **Signal in the noise** challenge. It connects each claim to a source and records how the research changes when a judge adds information to the feed. The default RELIANCE workflow uses free NSE data and built-in rule-based analysts. Initial price retrieval requires internet access. The workflow runs without an API key, a brokerage account, or a paid model. Twelve fictional companies support offline testing.
+
+## What the desk does
+
+| Screen | What to inspect |
+| --- | --- |
+| Home (`/`) | Preview up to 60 completed RELIANCE closes. The preview reads market data without creating a research run. |
+| Overview (`/dashboard`) | Check the quote timestamp, cache status, forecast cutoff, and 20-session gain probability. Open evidence links to review the original passages. |
+| Debate room | Compare the fundamentals, quantitative, and skeptical readings. Follow claim references through the challenges, replies, and judge synthesis. |
+| Paper portfolio | See capped position sizes, cash, simulated trading costs, drawdown, and hypothetical stress losses. |
+| Market shock | Add a feed item and compare the resulting thesis and citations with the parent run. |
+| Run details | Inspect historical validation, Brier scores, reliability bins, source fingerprints, and latency. Export the saved run as JSON. |
 
 ## Data sources
 
@@ -16,7 +27,7 @@ The three document excerpts are manually curated in `backend/desk/market_sources
 Requires Python 3.11+ and Node.js 20.9+. In two terminals:
 
 ```powershell
-cd promptwaves/backend
+cd backend
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
@@ -24,14 +35,14 @@ python -m uvicorn desk.api:app --host 127.0.0.1 --port 8000
 ```
 
 ```powershell
-cd promptwaves/frontend
+cd frontend
 npm install
 npm run dev
 ```
 
-Use the Local URL printed by Next.js. The frontend proxies `/api/*` to `http://127.0.0.1:8000` by default. Configure `DESK_API_URL` on the frontend server to change that origin. In this workspace, the existing parent installation can resolve frontend dependencies; a standalone copy requires installation.
+Run each block from the repository root in a separate terminal. Open [the home page](http://127.0.0.1:3001/) and select **Open dashboard**. The frontend proxies `/api/*` to `http://127.0.0.1:8000` by default. If you use a different backend port, set `DESK_API_URL` in the frontend terminal before starting Next.js.
 
-API documentation: `http://127.0.0.1:8000/docs`. Run records are saved to `promptwaves/runtime/runs.sqlite3`, ignored by Git. Override with the server environment variable `DESK_DB_PATH`. Original runs are never overwritten by shocks; each new run carries a parent ID. JSON export is read from that stored record.
+See the [local API documentation](http://127.0.0.1:8000/docs). Run records are stored in `runtime/runs.sqlite3`, which Git ignores. Set `DESK_DB_PATH` to use another location. Each shock saves a child run with a parent ID. The JSON export downloads the stored record.
 
 ## Architecture
 
@@ -63,6 +74,7 @@ The default deterministic analysis runs directly in Python. An optional locally 
 | Method | Path | Result |
 | --- | --- | --- |
 | GET | `/api/health` | Service and dataset mode |
+| GET | `/api/preview` | Up to 60 completed RELIANCE closes, the source URL, and cache status |
 | GET | `/api/companies` | RELIANCE and synthetic practice companies |
 | GET | `/api/events?company_id=A01` | Synthetic releases. For RELIANCE include &run_id={id} |
 | POST | `/api/runs` | Analyze `{ "company_id": "RELIANCE" }` |
@@ -74,7 +86,10 @@ Feed fields: `parent_run_id`, `company_id`, `headline`, `body`, `source_type`; o
 
 ### Replay a primary-source update
 
-Open Market shock, select the dated RBI release or a synthetic practice release, then choose **Inject and rerun**. Inspect the new passage and compare the prior and updated thesis. Repeating the release adds a duplicate observation. A source label alone carries no trust. The scenario checkbox runs a separate sensitivity calculation.
+1. Run RELIANCE and open **Market shock**. Select the dated RBI release and choose **Inject and rerun**.
+2. Check the corroboration result, the new citation, and the thesis comparison. The 20-session forecast still uses the same completed prices.
+3. Replay the same release to see duplicate handling. Try the rumour and instruction presets to see how the desk records unsupported or quarantined items.
+4. Export the child run. Use its parent ID, cutoff, source links, and hashes to trace the decision. The optional rate scenario adds a separate hypothetical portfolio stress calculation.
 
 To test another synthetic evidence packet, set `DESK_EVENT_CATALOG` on the backend to a local JSON file matching this schema. The default fixture works without configuration. The server hashes the catalog and stores primary provenance with each accepted passage.
 
@@ -85,7 +100,7 @@ To test another synthetic evidence packet, set `DESK_EVENT_CATALOG` on the backe
 ## Evaluation and tests
 
 ```powershell
-cd promptwaves/backend
+cd backend
 python -m unittest discover -s tests -v
 python -m desk.evaluate --output-dir ../outputs
 ```
@@ -93,11 +108,11 @@ python -m desk.evaluate --output-dir ../outputs
 The domain computes its own synthetic walk-forward outcomes and Brier score. Report exact target, horizon, training observations and held-out count alongside the score. A score on generated data cannot establish market forecasting skill. The RELIANCE run computes its own walk-forward scores and compares capped equity plus cash against a fully invested RELIANCE position. The portfolio replay marks holdings at each session close, fills on the next close, charges 10 basis points per side, and reports per-session Sharpe and drawdown against an equal-weight benchmark. Its initial equity budget is 80%. A 5% drawdown halves target exposure.
 
 ```powershell
-cd promptwaves/frontend
+cd frontend
 npm run build
 ```
 
-Export a run using the interface or `/api/runs/{id}/export`. Do not rename synthetic exports as competition outputs. See `../docs/promptwaves/ACCEPTANCE.md` for release blockers and recorded checks.
+Export a run using the interface or `/api/runs/{id}/export`. The JSON records whether it used market data or synthetic fixtures.
 
 ## Limitations and next gates
 
