@@ -31,11 +31,19 @@ function PriceChart({ prices, market }: Pick<Run, "prices" | "market">) {
   const values = points.map(p => p.close), low = Math.min(...values), high = Math.max(...values);
   const spread = high - low || 1;
   const coords = points.map((p, i) => `${54 + i / Math.max(1, points.length - 1) * 620},${24 + (high - p.close) / spread * 180}`).join(" ");
+  const areaCoords = points.length > 1 ? `54,204 ${coords} 674,204` : "";
   return <section className="panel chart-panel">
-    <div className="section-head"><div><h2>{market ? "Daily closes in INR" : "Synthetic closes"}</h2></div><div className="segmented" aria-label="Chart history">{[60, 120, 0].map(n => <button key={n} aria-pressed={range === n} onClick={() => setRange(n)}>{n || "All"}{n ? " sessions" : ""}</button>)}</div></div>
+    <div className="section-head"><div><span className="eyebrow">{market ? "NSE COMPLETED SERIES" : "PRACTICE SERIES"}</span><h2>{market ? "Daily closes in INR" : "Synthetic closes"}</h2></div><div className="segmented" aria-label="Chart history">{[60, 120, 0].map(n => <button key={n} aria-pressed={range === n} onClick={() => setRange(n)}>{n || "All"}{n ? " sessions" : ""}</button>)}</div></div>
     <svg className="chart" viewBox="0 0 700 245" role="img" aria-label={`Close prices from session ${points[0].session} to ${points.at(-1)?.session}, ranging from ${low.toFixed(2)} to ${high.toFixed(2)}.`}>
-      {[0, .5, 1].map(f => <g key={f}><line x1="54" x2="680" y1={24 + f * 180} y2={24 + f * 180} stroke="#cecdc8" strokeDasharray="4 5"/><text x="0" y={29 + f * 180}>{(high - f * (high - low)).toFixed(1)}</text></g>)}
-      <polyline points={coords} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round"/>
+      <defs>
+        <linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#111110" stopOpacity="0.1" />
+          <stop offset="100%" stopColor="#111110" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      {[0, .5, 1].map(f => <g key={f}><line x1="54" x2="680" y1={24 + f * 180} y2={24 + f * 180} stroke="#dcdbd4" strokeDasharray="4 5"/><text x="0" y={29 + f * 180}>{(high - f * (high - low)).toFixed(1)}</text></g>)}
+      {areaCoords && <polygon points={areaCoords} fill="url(#chartFill)"/>}
+      <polyline points={coords} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round"/>
       <text x="54" y="237">{points[0].date ?? "Session " + points[0].session}</text><text x="680" y="237" textAnchor="end">{points.at(-1)?.date ?? "Session " + points.at(-1)?.session}</text>
     </svg>
     <p className="caption">{market ? <a href={market.history.url} target="_blank" rel="noopener noreferrer" title={market.history.basis}>{market.history.provider} · Unadjusted closes ↗</a> : "Synthetic scaled prices · Relative sessions"}</p>
@@ -159,15 +167,22 @@ export default function Desk() {
   return <div className="desk">
     <aside className="rail">
       <Brand/>
+      <span className="eyebrow rail-label">Workspace</span>
       <nav className="tabs" aria-label="Research sections">
         {tabs.map(name => <button key={name} aria-current={tab === name ? "page" : undefined} onClick={() => changeTab(name)}>{name}</button>)}
       </nav>
+      <div className="rail-foot">
+        <span className="eyebrow">Desk mode</span>
+        <p>Auditable claims &amp; paper portfolio. All trades simulated.</p>
+      </div>
     </aside>
     <div className="workspace">
     <header className="mast">
       <strong>{tab}</strong>
-      <span className="eyebrow">Paper trading</span>
-      {run && <a className="outline" href={`/api/runs/${run.id}/export`} download>Export run ↓</a>}
+      <div className="mast-actions">
+        <span className="pill-badge">Paper trading</span>
+        {run && <a className="outline" href={`/api/runs/${run.id}/export`} download>Export run ↓</a>}
+      </div>
     </header>
     <main aria-busy={busy}>
       <div className="research-toolbar">
@@ -216,6 +231,7 @@ export default function Desk() {
               </article>)}
             </section>
             <section className="panel">
+              <span className="eyebrow">RISK REGISTER</span>
               <h2>Risks</h2>
               <ul className="risk-list">{run.verdict.risks.map(risk => <li key={risk}>{risk}</li>)}</ul>
               <button className="text-button" onClick={() => changeTab("Debate")}>Compare analysts →</button>

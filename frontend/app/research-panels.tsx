@@ -8,7 +8,7 @@ export function BacktestPanel({ portfolio, market }: { portfolio: Run["portfolio
   return <section className="panel">
     <span className="eyebrow">{market ? "SINGLE-STOCK REPLAY" : "SYNTHETIC BACKTEST"}</span>
     <h2>Historical performance</h2>
-    <p className="muted">Next-close execution Â· 0.1% cost per trade Â· Cash earns zero</p>
+    <p className="muted">Next-close execution · 0.1% cost per trade · Cash earns zero</p>
     <div className="table-wrap"><table>
       <thead><tr><th>Portfolio</th><th>Net return</th><th>Largest fall from peak</th><th>Sharpe per session</th></tr></thead>
       <tbody>{([["Desk", test.strategy], [market ? "100% RELIANCE" : "Equal weight", test.benchmark]] as const).map(([name, result]) =>
@@ -26,7 +26,7 @@ export function ReliabilityPanel({ forecast }: { forecast: Run["forecast"] }) {
     <h2>Predictions vs. actual gains</h2>
     <p className="muted">Small samples limit confidence in these estimates.</p>
     <div className="table-wrap"><table><thead><tr><th>Predicted range</th><th>Average prediction</th><th>Actual gains</th><th>Windows</th></tr></thead>
-      <tbody>{forecast.reliability.map(bin => <tr key={bin.lower}><td>{percent(bin.lower)}Ã¢â‚¬â€œ{percent(bin.upper)}</td><td>{percent(bin.mean_probability)}</td><td>{percent(bin.event_rate)}</td><td>{bin.count}</td></tr>)}</tbody>
+      <tbody>{forecast.reliability.map(bin => <tr key={bin.lower}><td>{percent(bin.lower)}–{percent(bin.upper)}</td><td>{percent(bin.mean_probability)}</td><td>{percent(bin.event_rate)}</td><td>{bin.count}</td></tr>)}</tbody>
     </table></div>
   </section>;
 }
